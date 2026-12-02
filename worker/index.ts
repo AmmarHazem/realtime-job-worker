@@ -38,18 +38,21 @@ async function ensureJobsConsumerGroup() {
   }
 }
 
-async function reportJobResult({
-  id,
+async function reportJobStatus({
+  streamEntryId,
   status,
+  jobId,
   result,
 }: {
-  id: string;
+  streamEntryId: string;
+  jobId: string;
   result: never;
-  status: "done" | "failed";
+  status: "done" | "failed" | "processing";
 }) {
   try {
-    await redisClient.xAdd(REDIS_RESULTS_STREAM_NAME, id, {
-      id,
+    await redisClient.xAdd(REDIS_RESULTS_STREAM_NAME, "*", {
+      streamEntryId,
+      jobId,
       status,
       result: result ?? "",
     });
@@ -58,20 +61,30 @@ async function reportJobResult({
   }
 }
 
-async function executeJob({ job, id }: { job: string; id: string }) {
+async function executeJob({
+  jobFn,
+  jobId,
+  streamEntryId,
+}: {
+  jobFn: string;
+  jobId: string;
+  streamEntryId: string;
+}) {
   let result = null;
   try {
-    result = await eval(job);
-    await reportJobResult({
-      id,
+    result = await eval(jobFn);
+    await reportJobStatus({
+      jobId,
+      streamEntryId,
       result: result as never,
       status: "done",
     });
   } catch (e) {
-    console.log(`failed to process job ${id}: ${job}`);
+    console.log(`failed to process job ${streamEntryId}: ${jobFn}`);
     result = null;
-    await reportJobResult({
-      id,
+    await reportJobStatus({
+      jobId,
+      streamEntryId,
       result: result as never,
       status: "failed",
     });
@@ -96,9 +109,16 @@ async function startProcessingJobs() {
       for (const stream of redisResponse) {
         for (const job of stream.messages) {
           console.log(`Worker [${CONSUMER_NAME}] Received:`, typeof job, job);
+          await reportJobStatus({
+            streamEntryId: job.id,
+            jobId: job.message.id,
+            status: "processing",
+            result: "" as never,
+          });
           await executeJob({
-            job: job.message.fn,
-            id: job.id,
+            jobFn: job.message.fn,
+            jobId: job.message.id,
+            streamEntryId: job.id,
           });
           await redisClient.xAck(
             REDIS_JOBS_STREAM_NAME,

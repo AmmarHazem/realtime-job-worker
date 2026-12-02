@@ -7,20 +7,46 @@ services:
     volumes:
       - redis-data:/data
 
+  postgres:
+    image: postgres:17
+    container_name: local-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: core
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d core"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
   core:
     build: ./core
     container_name: core-service
-    command: ["node", "--watch", "index.ts"]
+    command: ["sh", "-c", "npm run migrate up && node --watch index.ts"]
     ports:
       - "3000:3000"
     environment:
       PORT: 3000
       REDIS_URL: redis://redis:6379
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: postgres
+      DB_NAME: core
+      DB_PORT: 5432
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/core
     volumes:
       - ./core:/app
       - /app/node_modules
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      postgres:
+        condition: service_healthy
 
   worker:
     build: ./worker
@@ -39,3 +65,4 @@ services:
 
 volumes:
   redis-data:
+  postgres-data:
