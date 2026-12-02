@@ -25,7 +25,9 @@ services:
       retries: 10
 
   core:
-    build: ./core
+    build:
+      context: .
+      dockerfile: core/Dockerfile
     container_name: core-service
     command: ["sh", "-c", "npm run migrate up && node --watch index.ts"]
     ports:
@@ -40,8 +42,9 @@ services:
       DB_PORT: 5432
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/core
     volumes:
-      - ./core:/app
-      - /app/node_modules
+      - ./core:/app/core
+      - ./shared:/app/shared:ro
+      - /app/core/node_modules
     depends_on:
       redis:
         condition: service_started
@@ -49,7 +52,9 @@ services:
         condition: service_healthy
 
   worker:
-    build: ./worker
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
     container_name: worker-service
     command: ["node", "--watch", "index.ts"]
     ports:
@@ -58,8 +63,9 @@ services:
       PORT: 3001
       REDIS_URL: redis://redis:6379
     volumes:
-      - ./worker:/app
-      - /app/node_modules
+      - ./worker:/app/worker
+      - ./shared:/app/shared:ro
+      - /app/worker/node_modules
     depends_on:
       - redis
 
