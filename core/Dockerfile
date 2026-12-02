@@ -8,6 +8,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 COPY index.ts ./
+COPY migrations ./migrations
 
 USER node
 
