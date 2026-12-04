@@ -7,9 +7,11 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/*.test.ts",
     "migrate": "node-pg-migrate -m migrations --migration-file-language js",
-    "migrate:create": "node-pg-migrate create -m migrations --migration-file-language js"
+    "migrate:create": "node-pg-migrate create -m migrations --migration-file-language js",
+    "start": "node index.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "express": "^5.3.0",
@@ -19,6 +21,11 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@types/pg": "^8.23.1"
+    "@types/node": "^24.19.4",
+    "@types/pg": "^8.23.1",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
