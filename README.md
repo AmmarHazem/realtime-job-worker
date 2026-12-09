@@ -6,6 +6,8 @@ An Express job intake, PostgreSQL job store, and Redis Streams worker. Requires 
 docker compose up --build
 ```
 
+Open the web UI at http://localhost:5173 to submit jobs and watch them progress live over SSE. The `frontend/` Vite app hot-reloads when you edit its source, and proxies `/api` to the core service.
+
 Submit trusted JavaScript with `POST /api/jobs` and body `{"job":{"fn":"Promise.resolve(42)"}}` on port 3000. `GET /api/jobs` lists persisted jobs. The executor retains the existing `eval` contract and must only receive trusted code.
 
 ## Modules

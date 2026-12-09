@@ -1,0 +1,116 @@
+:root {
+  --bg: #f6f7f9;
+  --card: #fff;
+  --text: #1c2330;
+  --muted: #6b7587;
+  --border: #e3e6ec;
+  --accent: #3b5bdb;
+  --pending: #6b7587;
+  --processing: #d9730d;
+  --done: #2b8a3e;
+  --failed: #c92a2a;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151b;
+    --card: #1b1f27;
+    --text: #e8ebf1;
+    --muted: #98a2b3;
+    --border: #2a303b;
+    --accent: #7c93f5;
+    --done: #51cf66;
+    --failed: #ff6b6b;
+    --processing: #ffa94d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.app { max-width: 780px; margin: 0 auto; padding: 24px 16px 64px; }
+.header { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 1.5rem; margin: 0; }
+h2 { font-size: 1.05rem; margin: 0 0 12px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  margin-top: 18px;
+}
+label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+textarea {
+  width: 100%;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  resize: vertical;
+}
+textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.chip {
+  font: 12px ui-monospace, Menlo, monospace;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.chip:hover { color: var(--text); }
+.actions { display: flex; align-items: center; gap: 12px; }
+button[type="submit"] {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button[type="submit"]:disabled { opacity: 0.5; cursor: not-allowed; }
+.error { color: var(--failed); font-size: 0.9rem; }
+.empty { color: var(--muted); }
+.list-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.counts { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.job { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.job-head { display: flex; align-items: center; gap: 10px; }
+.job-id { color: var(--muted); font-size: 0.8rem; }
+.job-time { margin-left: auto; color: var(--muted); font-size: 0.8rem; }
+.job-fn, .job-result pre {
+  margin: 8px 0 0;
+  font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.job-result { margin-top: 8px; padding: 8px 10px; background: var(--bg); border-radius: 8px; }
+.job-result span { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.job-result pre { margin-top: 2px; }
+.job-result.is-error pre { color: var(--failed); }
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+}
+.badge-pending { --c: var(--pending); }
+.badge-processing { --c: var(--processing); }
+.badge-done { --c: var(--done); }
+.badge-failed { --c: var(--failed); }
+.badge-processing::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--c); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.25; } }
+.conn { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+.conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--processing); }
+.conn-live i { background: var(--done); }
+@media (prefers-reduced-motion: reduce) { .badge-processing::before { animation: none; } }

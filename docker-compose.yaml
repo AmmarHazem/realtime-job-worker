@@ -69,6 +69,20 @@ services:
     depends_on:
       - redis
 
+  frontend:
+    build: ./frontend
+    container_name: frontend-service
+    ports:
+      - "5173:5173"
+    environment:
+      API_URL: http://core:3000
+      VITE_USE_POLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - core
+
 volumes:
   redis-data:
   postgres-data:
