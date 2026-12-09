@@ -8,5 +8,6 @@ export function createApp(jobs: JobsService) {
   const jobsController = new JobsController({ jobs });
   app.post("/api/jobs", jobsController.createJob.bind(jobsController));
   app.get("/api/jobs", jobsController.getJobs.bind(jobsController));
+  app.get("/api/jobs-live", jobsController.getJobsLive.bind(jobsController));
   return app;
 }
