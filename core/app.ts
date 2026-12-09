@@ -1,22 +1,12 @@
 import express from "express";
-import { InvalidJobError, type Jobs } from "./jobs.ts";
+import { JobsController } from "./jobs.controller.ts";
+import { JobsService } from "./jobs.ts";
 
-export function createApp(jobs: Jobs) {
+export function createApp(jobs: JobsService) {
   const app = express();
   app.use(express.json());
-  app.post("/api/jobs", async (req, res) => {
-    try {
-      res.json({ job: await jobs.submit(req.body?.job) });
-    } catch (error) {
-      if (error instanceof InvalidJobError) {
-        res.status(400).json({ message: error.message });
-        return;
-      }
-      throw error;
-    }
-  });
-  app.get("/api/jobs", async (_req, res) => {
-    res.json({ jobs: await jobs.list() });
-  });
+  const jobsController = new JobsController({ jobs });
+  app.post("/api/jobs", jobsController.createJob.bind(jobsController));
+  app.get("/api/jobs", jobsController.getJobs.bind(jobsController));
   return app;
 }

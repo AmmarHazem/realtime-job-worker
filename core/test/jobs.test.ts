@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  Jobs,
+  JobsService,
   InvalidJobError,
   type JobRepository,
   type NewJob,
@@ -36,7 +36,7 @@ class MemoryJobs implements JobRepository {
 test("submission persists and queues the same identity without mutating input", async () => {
   const repository = new MemoryJobs();
   const messages: Record<string, string>[] = [];
-  const jobs = new Jobs(repository, {
+  const jobs = new JobsService(repository, {
     async publish(message) {
       messages.push(message);
       return "1-0";
@@ -52,7 +52,7 @@ test("submission persists and queues the same identity without mutating input", 
 
 test("invalid submissions do not persist or publish", async () => {
   const repository = new MemoryJobs();
-  const jobs = new Jobs(repository, {
+  const jobs = new JobsService(repository, {
     async publish() {
       assert.fail("must not publish");
     },
@@ -68,7 +68,7 @@ test("persistence failure prevents queue publication", async () => {
   repository.insert = async () => {
     throw new Error("database unavailable");
   };
-  const jobs = new Jobs(repository, {
+  const jobs = new JobsService(repository, {
     async publish() {
       assert.fail("must not publish");
     },
@@ -78,7 +78,7 @@ test("persistence failure prevents queue publication", async () => {
 
 test("queue and update persistence failures propagate to callers", async () => {
   const repository = new MemoryJobs();
-  const jobs = new Jobs(repository, {
+  const jobs = new JobsService(repository, {
     async publish() {
       throw new Error("Redis unavailable");
     },

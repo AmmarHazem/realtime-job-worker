@@ -4,7 +4,7 @@ import { createClient } from "redis";
 import { JOBS_STREAM, RESULTS_STREAM, parseJobUpdate } from "../shared/jobs.ts";
 import { RedisStream } from "../shared/redis-stream.ts";
 import { createApp } from "./app.ts";
-import { Jobs } from "./jobs.ts";
+import { JobsService } from "./jobs.ts";
 import { PostgresJobs } from "./postgres-jobs.ts";
 
 async function main() {
@@ -23,7 +23,7 @@ async function main() {
   });
   const jobStream = new RedisStream(redis, JOBS_STREAM);
   const resultStream = new RedisStream(redis, RESULTS_STREAM);
-  const jobs = new Jobs(new PostgresJobs(database), jobStream);
+  const jobs = new JobsService(new PostgresJobs(database), jobStream);
   const group = "job_producer";
   await Promise.all([redis.connect(), reader.connect()]);
   await resultStream.ensureGroup(group);

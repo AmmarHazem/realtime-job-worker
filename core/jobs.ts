@@ -12,7 +12,7 @@ export interface JobQueue {
 }
 export class InvalidJobError extends Error {}
 
-export class Jobs {
+export class JobsService {
   private repository: JobRepository;
   private queue: JobQueue;
 
