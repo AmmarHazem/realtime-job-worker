@@ -1,0 +1,346 @@
+# Deploys the whole stack (postgres, redis, core, worker, frontend) into the "job-worker" namespace.
+#
+# 1. Build the images from the repository root (for a local cluster such as Docker Desktop,
+#    minikube or kind, make the images available to it; for a remote cluster, tag and push them
+#    to a registry and change the `image:` fields below):
+#
+#      docker build -f core/Dockerfile            -t job-worker-core:latest .
+#      docker build -f worker/Dockerfile          -t job-worker-worker:latest .
+#      docker build -f frontend/Dockerfile.prod   -t job-worker-frontend:latest .
+#
+#      minikube: minikube image load job-worker-core:latest (repeat per image)
+#      kind:     kind load docker-image job-worker-core:latest (repeat per image)
+#
+# 2. Deploy:     kubectl apply -f k8s/job-worker.yaml
+# 3. Open:       kubectl -n job-worker get svc frontend   (use EXTERNAL-IP; on Docker Desktop it is
+#                http://localhost, on minikube run `minikube tunnel` or `minikube service -n job-worker frontend`)
+#
+# Change the database password in the Secret below before using this anywhere shared.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: job-worker
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-credentials
+  namespace: job-worker
+type: Opaque
+stringData:
+  POSTGRES_USER: postgres
+  # Keep this URL-safe: core builds DATABASE_URL (used by migrations) from it.
+  POSTGRES_PASSWORD: postgres
+  POSTGRES_DB: core
+---
+# ---------------------------------------------------------------- postgres
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: job-worker
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: job-worker
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: postgres-credentials
+          env:
+            # The volume root contains lost+found, which initdb refuses; use a subdirectory.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# ------------------------------------------------------------------- redis
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: job-worker
+spec:
+  clusterIP: None
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: job-worker
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7
+          # Append-only file so queued jobs survive a restart.
+          args: ["--appendonly", "yes"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# -------------------------------------------------------------------- core
+apiVersion: v1
+kind: Service
+metadata:
+  name: core
+  namespace: job-worker
+spec:
+  selector:
+    app: core
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core
+  namespace: job-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: core
+  template:
+    metadata:
+      labels:
+        app: core
+    spec:
+      initContainers:
+        - name: wait-for-dependencies
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z postgres 5432; do echo "waiting for postgres"; sleep 2; done
+              until nc -z redis 6379; do echo "waiting for redis"; sleep 2; done
+      containers:
+        - name: core
+          image: ammarhazem/job-worker-core:latest
+          imagePullPolicy: Always
+          # Apply pending migrations, then start. node-pg-migrate takes an advisory lock,
+          # so running several replicas at once is safe.
+          command: ["sh", "-c", "npm run migrate up && node index.ts"]
+          ports:
+            - containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+            - name: REDIS_URL
+              value: redis://redis:6379
+            - name: DB_HOST
+              value: postgres
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: { name: postgres-credentials, key: POSTGRES_USER }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD }
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef: { name: postgres-credentials, key: POSTGRES_DB }
+            # $(VAR) references only resolve to variables defined earlier in this list.
+            - name: DATABASE_URL
+              value: postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)
+          readinessProbe:
+            tcpSocket:
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 384Mi }
+---
+# ------------------------------------------------------------------ worker
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: job-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      initContainers:
+        - name: wait-for-redis
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - until nc -z redis 6379; do echo "waiting for redis"; sleep 2; done
+      containers:
+        - name: worker
+          image: ammarhazem/job-worker-worker:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3001
+          env:
+            - name: PORT
+              value: "3001"
+            - name: REDIS_URL
+              value: redis://redis:6379
+          readinessProbe:
+            tcpSocket:
+              port: 3001
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 3001
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 384Mi }
+---
+# ---------------------------------------------------------------- frontend
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: job-worker
+spec:
+  # Reachable from outside the cluster. Use `type: NodePort` instead if your cluster has no
+  # load balancer, or put an Ingress in front of this Service.
+  type: LoadBalancer
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: job-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: ammarhazem/job-worker-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }

@@ -7,9 +7,11 @@ export interface JobRepository {
   list(): Promise<Job[]>;
   applyUpdate(update: JobUpdate): Promise<void>;
 }
+
 export interface JobQueue {
   publish(message: Record<string, string>): Promise<string>;
 }
+
 export class InvalidJobError extends Error {}
 
 export class JobsService {
