@@ -183,6 +183,12 @@ metadata:
   namespace: job-worker
 spec:
   replicas: 1
+  # Replace pods in place: the node has no spare CPU for a surge pod during a rollout.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: core
@@ -252,6 +258,12 @@ metadata:
   namespace: job-worker
 spec:
   replicas: 1
+  # Replace pods in place: the node has no spare CPU for a surge pod during a rollout.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: worker
@@ -316,6 +328,12 @@ metadata:
   namespace: job-worker
 spec:
   replicas: 2
+  # Replace pods in place: the node has no spare CPU for a surge pod during a rollout.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: frontend
