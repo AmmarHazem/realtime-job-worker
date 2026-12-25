@@ -1,4 +1,3 @@
-import express from "express";
 import os from "node:os";
 import { createClient } from "redis";
 import { JOBS_STREAM, RESULTS_STREAM } from "../shared/jobs.ts";
@@ -18,16 +17,25 @@ async function main() {
   const group = "job_consumer";
   await Promise.all([redis.connect(), reader.connect()]);
   await jobStream.ensureGroup(group);
-  const port = process.env.PORT || 3001;
-  express().listen(port, () => console.log(`listening on port ${port}`));
-  await jobStream.consume(
+  const abortController = new AbortController();
+  function gracefulShutdown(signal: "SIGTERM" | "SIGINT") {
+    console.log("gracefulShutdown", signal);
+    abortController.abort();
+  }
+  process.once("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.once("SIGINT", () => gracefulShutdown("SIGINT"));
+  await jobStream.consume({
     reader,
     group,
-    `${os.hostname()}-${process.pid}`,
-    async (entry) => {
+    abortController,
+    consumer: `${os.hostname()}-${process.pid}`,
+    handle: async (entry) => {
       await processor.process(entry.id, entry.message);
     },
-  );
+  });
+  console.log("worker abort signal", abortController.signal);
+  await Promise.all([redis.quit(), reader.quit()]);
+  process.exit(0);
 }
 
 main().catch((error) => {

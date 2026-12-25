@@ -60,7 +60,7 @@ export class RedisStream {
       group,
       consumer,
       [{ key: this.name, id: ">" }],
-      { COUNT: 1, BLOCK: 0 },
+      { COUNT: 1, BLOCK: 5000 },
     );
     for (const stream of streams ?? []) {
       for (const entry of stream.messages) {
@@ -70,13 +70,14 @@ export class RedisStream {
     }
   }
 
-  async consume(
-    reader: StreamReader,
-    group: string,
-    consumer: string,
-    handle: (entry: StreamEntry) => Promise<void>,
-  ): Promise<never> {
-    while (true) {
+  async consume({
+    reader,
+    group,
+    consumer,
+    handle,
+    abortController,
+  }: ConsumeParams) {
+    while (!abortController.signal.aborted) {
       try {
         await this.consumeOnce(reader, group, consumer, handle);
       } catch (error) {
@@ -87,3 +88,11 @@ export class RedisStream {
     }
   }
 }
+
+export type ConsumeParams = {
+  reader: StreamReader;
+  group: string;
+  consumer: string;
+  handle: (entry: StreamEntry) => Promise<void>;
+  abortController: AbortController;
+};

@@ -29,14 +29,15 @@ async function main() {
   await resultStream.ensureGroup(group);
   const port = process.env.PORT || 3000;
   createApp(jobs).listen(port, () => console.log(`listening on port ${port}`));
-  await resultStream.consume(
+  await resultStream.consume({
     reader,
     group,
-    `${os.hostname()}-${process.pid}`,
-    async (entry) => {
+    consumer: `${os.hostname()}-${process.pid}`,
+    handle: async (entry) => {
       await jobs.applyUpdate(parseJobUpdate(entry.message));
     },
-  );
+    abortController: new AbortController(),
+  });
 }
 
 main().catch((error) => {
