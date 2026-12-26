@@ -163,6 +163,44 @@ spec:
             storage: 1Gi
 ---
 # -------------------------------------------------------------------- core
+# Identity and permissions that let core read and scale the worker Deployment, and nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: core
+  namespace: job-worker
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: worker-scaler
+  namespace: job-worker
+rules:
+  # Read the Deployment (for status.readyReplicas).
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["worker"]
+    verbs: ["get"]
+  # Read and change only the replica count, via the scale subresource.
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames: ["worker"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: core-scales-worker
+  namespace: job-worker
+subjects:
+  - kind: ServiceAccount
+    name: core
+    namespace: job-worker
+roleRef:
+  kind: Role
+  name: worker-scaler
+  apiGroup: rbac.authorization.k8s.io
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -197,6 +235,7 @@ spec:
       labels:
         app: core
     spec:
+      serviceAccountName: core
       initContainers:
         - name: wait-for-dependencies
           image: busybox:1.36
@@ -257,7 +296,8 @@ metadata:
   name: worker
   namespace: job-worker
 spec:
-  replicas: 1
+  # No `replicas` here on purpose: core scales this Deployment at runtime, and a fixed value
+  # would reset it on every `kubectl apply`. It defaults to 1 when the Deployment is created.
   # Replace pods in place: the node has no spare CPU for a surge pod during a rollout.
   strategy:
     type: RollingUpdate
