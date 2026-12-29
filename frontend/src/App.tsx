@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { submitJob, type Job } from "./api";
 import { useLiveJobs } from "./useLiveJobs";
+import WorkersCard from "./WorkersCard";
 
 const EXAMPLES = [
   "Promise.resolve(42)",
@@ -97,6 +98,8 @@ export default function App() {
           </div>
         </form>
       </section>
+
+      <WorkersCard />
 
       <section className="card">
         <div className="list-head">

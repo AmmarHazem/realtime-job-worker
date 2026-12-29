@@ -255,6 +255,8 @@ spec:
           ports:
             - containerPort: 3000
           env:
+            - name: NODE_EXTRA_CA_CERTS
+              value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
             - name: PORT
               value: "3000"
             - name: REDIS_URL
