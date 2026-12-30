@@ -25,7 +25,6 @@ export class KubernetesWorkerScaler implements WorkerScaler {
       "/var/run/secrets/kubernetes.io/serviceaccount/token",
       "utf8",
     );
-    console.log("k8s service account token", token);
     return token;
   }
 
