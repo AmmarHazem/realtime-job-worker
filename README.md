@@ -2,6 +2,8 @@
 
 An Express job intake, PostgreSQL job store, and Redis Streams worker. Requires Node 24 or Docker Compose.
 
+See [How the job worker works](docs/how-it-works.md) for container, processing sequence, job lifecycle, and user flow diagrams.
+
 ```sh
 docker compose up --build
 ```
